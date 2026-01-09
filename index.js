@@ -1,13 +1,15 @@
+import dotenv from "dotenv";
+dotenv.config();
+
 import { Telegraf, Markup } from "telegraf";
 
-// BOT sozlamalari
-const BOT_TOKEN = process.env.BOT_TOKEN || "8504749473:AAE6KqjpI2CDJBPkTaboZFJYNjBWNh7E4GU";
-const ADMIN_ID = -8296014555; // o'zingning telegram ID
-const VIP_CHAT_ID = -5280350097; // kanal yoki guruh ID
+const BOT_TOKEN = process.env.BOT_TOKEN;
+const ADMIN_ID = Number(process.env.ADMIN_ID);
+const VIP_CHAT_ID = Number(process.env.VIP_CHAT_ID);
 
 const bot = new Telegraf(BOT_TOKEN);
 
-// vaqtinchalik xotira (keyinchalik DB qilamiz)
+// vaqtinchalik saqlash
 const users = {};
 const subscriptions = {};
 
@@ -24,7 +26,7 @@ ${plan === "month" ? "💎 *OYLIK VIP — 5$ / 30 kun*" : "👑 *YILLIK VIP — 
 \`TYxUGfMReHfGaFxq9tPsvadEsuLmmBkYxP\`
 
 💳 *HUMO / Uzcard*  
-\`9860 1701 1503 1057\`
+\`6262 5700 5257 2445\`
 
 To‘lovdan so‘ng *skrinshet yoki TXID* yuboring.
 `;
@@ -32,25 +34,40 @@ To‘lovdan so‘ng *skrinshet yoki TXID* yuboring.
 // /start
 bot.start((ctx) => {
   ctx.reply(
-    "Assalomu alaykum!\nVIP tarifni tanlang 👇",
-    Markup.inlineKeyboard([
-      [Markup.button.callback("💎 Oylik VIP — 5$", "BUY_MONTH")],
-      [Markup.button.callback("👑 Yillik VIP — 45$", "BUY_YEAR")]
+    "Assalomu alaykum! VIP botga xush kelibsiz. Quyidagi tugmalar orqali tanlang 👇",
+    Markup.keyboard([
+      ["💎 Oylik VIP — 5$"],
+      ["👑 Yillik VIP — 45$"],
+      ["👨‍💼 Admin bilan bog‘lanish"],
+      ["❌ Obunani bekor qilish"]
     ])
+    .resize()
   );
 });
 
-// Tarif tanlash
-bot.action("BUY_MONTH", async (ctx) => {
+// Tugmalar handlerlari
+bot.hears("💎 Oylik VIP — 5$", async (ctx) => {
   users[ctx.from.id] = { state: "WAITING_PAYMENT", plan: "month" };
-  await ctx.answerCbQuery();
   await ctx.replyWithMarkdown(PRICE_TEXT("month"));
 });
 
-bot.action("BUY_YEAR", async (ctx) => {
+bot.hears("👑 Yillik VIP — 45$", async (ctx) => {
   users[ctx.from.id] = { state: "WAITING_PAYMENT", plan: "year" };
-  await ctx.answerCbQuery();
   await ctx.replyWithMarkdown(PRICE_TEXT("year"));
+});
+
+bot.hears("👨‍💼 Admin bilan bog‘lanish", async (ctx) => {
+  await ctx.reply(`👨‍💼 Admin bilan bog‘lanish: [Click](https://t.me/ADMIN_USERNAME)`, { parse_mode: "Markdown" });
+});
+
+bot.hears("❌ Obunani bekor qilish", async (ctx) => {
+  const userId = ctx.from.id;
+  if (!subscriptions[userId]) {
+    await ctx.reply("Sizda obuna mavjud emas.");
+  } else {
+    delete subscriptions[userId];
+    await ctx.reply("✅ Obunangiz bekor qilindi.");
+  }
 });
 
 // Isbot qabul qilish
@@ -90,7 +107,6 @@ bot.action(/APPROVE_(\d+)/, async (ctx) => {
 
   const userId = Number(ctx.match[1]);
   const plan = users[userId]?.plan;
-
   const days = plan === "year" ? 365 : 30;
   const expiry = Math.floor(Date.now() / 1000) + days * 24 * 60 * 60;
 
@@ -135,6 +151,6 @@ bot.action(/REJECT_(\d+)/, async (ctx) => {
 bot.launch();
 console.log("🤖 VIP bot ishga tushdi");
 
-// to‘xtaganda
+// Bot to‘xtaganda
 process.once("SIGINT", () => bot.stop("SIGINT"));
 process.once("SIGTERM", () => bot.stop("SIGTERM"));
